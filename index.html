@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Simulator Virtual Lab 3D Pembuatan Biodiesel B100 (Esterifikasi, Transesterifikasi, Uji Mesin Diesel Dyno Bay & Analisis SNI 7182)." />
+  <title>BioDiesel Lab 3D: Esterification &amp; B100 Engine Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M24 12h16v6l-3 2v10l12 18a6 6 0 0 1-5 9H20a6 6 0 0 1-5-9l12-18V20l-3-2z' fill='%2338bdf8'/%3E%3Cpath d='M19 46h26l-4 7H23z' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen WebGL 3D Viewport -->
+  <canvas id="webgl-canvas" class="blurred"></canvas>
+
+  <!-- Subtle Safety Goggle Lens Optical Vignette (shown when Kacamata Safety equipped) -->
+  <div id="goggle-vignette" class="goggle-vignette" aria-hidden="true"></div>
+  <div id="respirator-hud-badge" class="respirator-badge hidden">
+    <span>😷</span> Filter Respirator Aktif · Proteksi Uap Metanol
+  </div>
+
+  <!-- THIX-Style Floating World-Space Chemical Callouts -->
+  <div class="thix-layer" aria-hidden="true">
+    <div id="callout-eq" class="thix-eq hidden"></div>
+    <div id="callout-flask" class="thix-tag hidden"></div>
+    <div id="callout-sep" class="thix-tag hidden"></div>
+    <div id="callout-dyno" class="thix-tag dyno hidden"></div>
+  </div>
+
+  <!-- GTA-Style Live Minimap Radar -->
+  <div id="gta-minimap-wrap" class="minimap-wrap hidden">
+    <canvas id="gta-minimap" width="210" height="146"></canvas>
+    <div class="minimap-footer">
+      <span id="minimap-zone">Stasiun A</span>
+      <span>Shift: Lari</span>
+    </div>
+  </div>
+
+  <!-- 3D Hover Tooltip & Toast Notifications -->
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- MODULE 1: Glassmorphic Student Login & Main Menu Overlay -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-pill">VIRTUAL CHEMICAL &amp; AUTOMOTIVE ENGINEERING LAB</div>
+      <h1 class="login-title">BioDiesel Lab 3D</h1>
+      <p class="login-sub">
+        Simulator Interaktif <strong>Esterifikasi Asam</strong>, <strong>Transesterifikasi B100</strong>, Pemurnian Cair-Cair, dan Pengujian <strong>Diesel Engine Dynamometer</strong>.
+      </p>
+
+      <div class="login-highlights">
+        <div class="hl-item">
+          <span>🦺</span>
+          <div><strong>Stasiun A · APD &amp; K3</strong><small>Smart Mirror &amp; Tangan Nitril IK</small></div>
+        </div>
+        <div class="hl-item">
+          <span>⚗️</span>
+          <div><strong>Stasiun B · Reaktor Kaca</strong><small>Volumetrik Tuang &amp; Refluks 60°C</small></div>
+        </div>
+        <div class="hl-item">
+          <span>⚙️</span>
+          <div><strong>Stasiun C · Dyno Bay</strong><small>Mesin Diesel 4-Silinder &amp; Emisi</small></div>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="field">
+          <label for="input-name">Nama Lengkap Praktikan</label>
+          <input id="input-name" type="text" placeholder="Contoh: Nadia Kusuma" required maxlength="48" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="input-nim">NIM / Kelas</label>
+          <input id="input-nim" type="text" placeholder="Contoh: 2304112 / T. Kimia 3B" required maxlength="36" />
+        </div>
+        <button type="submit" class="enter-lab-btn">
+          Masuk ke Laboratorium →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Student Telemetry Bar -->
+  <header class="hud-topbar">
+    <div class="brand">
+      <div class="brand-icon">B100</div>
+      <div>
+        <div class="brand-name">BioDiesel Lab 3D</div>
+        <div id="hud-student-pill" class="student-sub">Menunggu Login Praktikan</div>
+      </div>
+    </div>
+
+    <nav class="station-nav" aria-label="Navigasi Stasiun">
+      <button type="button" class="station-btn active" data-station="A">
+        <span class="st-code">A</span> Loket APD
+      </button>
+      <button type="button" class="station-btn locked" data-station="B">
+        <span class="st-code">B</span> Meja Reaksi
+      </button>
+      <button type="button" class="station-btn locked" data-station="C">
+        <span class="st-code">C</span> Dyno Bay
+      </button>
+      <button type="button" class="station-btn locked" data-station="D">
+        <span class="st-code">D</span> Lab QC
+      </button>
+      <button type="button" class="station-btn" data-station="E">
+        <span class="st-code">E</span> Kampus Luar
+      </button>
+    </nav>
+
+    <div class="top-utils">
+      <div id="hud-score-pill" class="score-pill">SKOR: 0/100 (0%)</div>
+      <button type="button" id="btn-toggle-molecule" class="icon-btn" title="Tampilkan/Sembunyikan Hologram Molekul 3D">⚛️ Molekul</button>
+      <button type="button" id="btn-focus-3d" class="icon-btn" title="Sembunyikan/Tampilkan Panel HUD">👁 Fokus 3D</button>
+      <button type="button" id="btn-open-settings" class="icon-btn" title="Pengaturan Tampilan, Kamera & Simulasi">⚙️ Pengaturan</button>
+      <button type="button" id="btn-mute" class="icon-btn" title="Aktifkan/Matikan Audio">🔊</button>
+      <button type="button" id="btn-reset-all" class="icon-btn warn" title="Reset Seluruh Simulasi">↺ Reset</button>
+    </div>
+  </header>
+
+  <!-- MODULE 4: Collapsible Interactive Mentor (Panduan Belajar Cerdas) -->
+  <aside id="mentor-panel" class="glass-panel mentor-panel">
+    <div class="mentor-head">
+      <div class="mentor-badge-row">
+        <span class="pulse-dot"></span>
+        <span id="mentor-phase" class="mentor-phase">Panduan Belajar Cerdas</span>
+      </div>
+      <button type="button" id="btn-mentor-toggle" class="mini-btn">Tutup</button>
+    </div>
+    <div class="mentor-progress-track">
+      <div id="mentor-progress-fill" class="mentor-progress-fill"></div>
+    </div>
+    <div class="mentor-body">
+      <h2 id="mentor-title">Memuat Panduan...</h2>
+      <p id="mentor-instruction" class="mentor-inst"></p>
+      <div class="mentor-science-box">
+        <strong>🧪 Penjelasan Sains:</strong>
+        <p id="mentor-science"></p>
+      </div>
+      <div id="mentor-eq" class="mentor-eq"></div>
+      <div id="mentor-action-box" class="mentor-action-box"></div>
+      <div class="nav-hint"><b>WASD</b> jalan · <b>Shift</b> lari · <b>Drag</b> kamera · <b>H</b> fokus · <b>M</b> peta</div>
+    </div>
+  </aside>
+
+  <!-- Context-Sensitive Station Control Dock (Right Side) -->
+  <aside class="glass-panel control-dock">
+    <!-- STATION A: PPE Inspection -->
+    <section id="station-panel-A" class="station-panel">
+      <div class="panel-head">
+        <h3>🦺 Stasiun A · Inspeksi APD</h3>
+        <span id="ppe-counter" class="badge warn">0 / 5 APD</span>
+      </div>
+      <p class="panel-desc">Klik 3D APD di rak sebelah atau kartu di bawah. Smart Mirror akan memverifikasi kelengkapan K3 Anda.</p>
+      <div id="ppe-cards" class="ppe-cards"></div>
+      <button type="button" id="btn-go-station-b" class="primary-btn" disabled>
+        Menuju Meja Reaksi Kimia (Stasiun B) →
+      </button>
+    </section>
+
+    <!-- STATION B: Chemistry & Separation -->
+    <section id="station-panel-B" class="station-panel hidden">
+      <div class="panel-head">
+        <h3>⚗️ Stasiun B · Sintesis B100</h3>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="mini-btn zoom-btn" data-zoom="reactor" title="Fokus ke Reaktor Labu">🔍 Reaktor</button>
+          <button type="button" class="mini-btn zoom-btn" data-zoom="funnel" title="Fokus ke Corong Pisah">🔍 Corong</button>
+          <button type="button" id="btn-reset-batch" class="mini-btn">↺ Bilas</button>
+        </div>
+      </div>
+
+      <div class="readout-grid">
+        <div class="ro-card"><span>FFA</span><b id="chem-ffa" class="val warn">12.50%</b></div>
+        <div class="ro-card"><span>Rasio Molar</span><b id="chem-ratio" class="val">0.0 : 1</b></div>
+        <div class="ro-card"><span>Konversi</span><b id="chem-conv" class="val">0.0%</b></div>
+        <div class="ro-card"><span>Kemurnian</span><b id="chem-purity" class="val">—</b></div>
+      </div>
+
+      <div class="sub-label">Reagen &amp; Pelarut (Klik Botol 3D atau Tombol):</div>
+      <div id="reagent-buttons" class="reagent-buttons"></div>
+
+      <div class="reactor-sliders">
+        <div class="slider-row">
+          <label for="slider-temp">Suhu Hotplate <b id="val-temp">25 °C</b></label>
+          <input id="slider-temp" type="range" min="25" max="80" value="25" />
+        </div>
+        <div class="slider-row">
+          <label for="slider-rpm">Pengaduk Magnetik <b id="val-rpm">0 RPM</b></label>
+          <input id="slider-rpm" type="range" min="0" max="800" step="50" value="0" />
+        </div>
+      </div>
+
+      <div class="action-stack">
+        <button type="button" id="btn-condenser" class="ctrl-btn">💧 Nyalakan Kondensor</button>
+        <button type="button" id="btn-transfer-sep" class="ctrl-btn" disabled>🧪 Pindahkan ke Corong Pisah</button>
+        <button type="button" id="btn-shake-sep" class="ctrl-btn" disabled>🤝 Kocok Corong Pisah (Ekstraksi)</button>
+        <button type="button" id="btn-stopcock" class="ctrl-btn" disabled>🚰 Buka Keran Stopcock</button>
+        <button type="button" id="btn-check-ph" class="ctrl-btn" disabled>🔬 Uji pH &amp; SNI 7182</button>
+        <button type="button" id="btn-collect-b100" class="primary-btn" disabled>✨ Tampung B100 Murni ke Gelas</button>
+      </div>
+    </section>
+
+    <!-- STATION C: Diesel Engine Dyno Bay -->
+    <section id="station-panel-C" class="station-panel hidden">
+      <div class="panel-head">
+        <h3>⚙️ Stasiun C · Diesel Dyno Bay</h3>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button type="button" class="mini-btn zoom-btn" data-zoom="engine" title="Fokus ke Mesin Diesel">🔍 Mesin</button>
+          <span class="badge ok">SNI 7182</span>
+        </div>
+      </div>
+
+      <div class="action-stack">
+        <button type="button" id="btn-fuel-dyno" class="ctrl-btn">⛽ Tuang B100 ke Tangki Transparan</button>
+        <button type="button" id="btn-toggle-fuel-mode" class="ctrl-btn">⚖️ Mode Uji: B100 (Biodiesel)</button>
+        <button type="button" id="btn-start-engine" class="primary-btn" disabled>▶ START ENGINE</button>
+      </div>
+
+      <div class="reactor-sliders">
+        <div class="slider-row">
+          <label for="slider-throttle">Throttle Gas <b id="val-throttle">28%</b></label>
+          <input id="slider-throttle" type="range" min="5" max="100" value="28" />
+        </div>
+        <div class="slider-row">
+          <label for="slider-load">Beban Dyno <b id="val-load">45 Nm</b></label>
+          <input id="slider-load" type="range" min="0" max="180" step="5" value="45" />
+        </div>
+      </div>
+
+      <div class="gauge-grid">
+        <div class="gauge-box"><span>RPM</span><b id="gauge-rpm">0</b></div>
+        <div class="gauge-box"><span>Torsi (Nm)</span><b id="gauge-torque">0.0</b></div>
+        <div class="gauge-box"><span>Daya (HP)</span><b id="gauge-power">0.0</b></div>
+        <div class="gauge-box"><span>Suhu Buang</span><b id="gauge-exh-temp">30 °C</b></div>
+        <div class="gauge-box"><span>Emisi CO</span><b id="gauge-co">0.00%</b></div>
+        <div class="gauge-box"><span>Jelaga</span><b id="gauge-soot">0.0 mg/m³</b></div>
+      </div>
+
+      <div id="dyno-diagnostic" class="diag-alert hidden"></div>
+
+      <button type="button" id="btn-open-cert" class="cert-btn hidden">
+        🏆 Cetak / Unduh Sertifikat B100
+      </button>
+    </section>
+
+    <!-- STATION D: Analytical QC Lab -->
+    <section id="station-panel-D" class="station-panel hidden">
+      <div class="panel-head">
+        <h3>🔬 Stasiun D · Analisis QC SNI 7182</h3>
+        <span class="badge ok">LAB ANALITIK</span>
+      </div>
+      <p class="panel-desc">Uji parameter mutu biodiesel B100 Anda pada instrumen analitik standar SNI 7182:2015.</p>
+      <div class="action-stack">
+        <button type="button" class="ctrl-btn qc-run-btn" data-qc="viscometer">🌡️ Uji Viskositas Kinematik (40°C)</button>
+        <button type="button" class="ctrl-btn qc-run-btn" data-qc="flashpoint">🔥 Uji Titik Nyala (Flash Point)</button>
+        <button type="button" class="ctrl-btn qc-run-btn" data-qc="calorimeter">⚡ Uji Nilai Kalor (Bomb Calorimeter)</button>
+        <button type="button" class="ctrl-btn qc-run-btn" data-qc="gcms">📈 Scan Kemurnian Ester (GC-MS)</button>
+      </div>
+      <div class="gauge-grid">
+        <div class="gauge-box"><span>Viskositas (2.3–6.0)</span><b id="qc-val-visc">—</b></div>
+        <div class="gauge-box"><span>Flash Point (&gt;100°C)</span><b id="qc-val-flash">—</b></div>
+        <div class="gauge-box"><span>Nilai Kalor</span><b id="qc-val-cal">—</b></div>
+        <div class="gauge-box"><span>Kadar FAME (&gt;96.5%)</span><b id="qc-val-gcms">—</b></div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="cert-modal hidden">
+    <div class="settings-dialog">
+      <div class="cert-toolbar">
+        <strong>⚙️ Pengaturan Laboratorium 3D</strong>
+        <div class="cert-actions">
+          <button type="button" id="btn-reset-settings" class="mini-btn">↺ Default</button>
+          <button type="button" id="btn-close-settings" class="mini-btn">✕ Tutup</button>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="settings-section">
+          <h4>💡 Pencahayaan &amp; Grafis</h4>
+          <div class="preset-row">
+            <button type="button" class="preset-btn active" data-theme="cozy">Nyaman</button>
+            <button type="button" class="preset-btn" data-theme="bright">Studio Terang</button>
+            <button type="button" class="preset-btn" data-theme="focus">Redup Fokus</button>
+          </div>
+          <div class="slider-row">
+            <label for="set-exposure">Kecerahan Ruangan (Exposure) <b id="val-set-exposure">0.92</b></label>
+            <input id="set-exposure" type="range" min="0.55" max="1.35" step="0.02" value="0.92" />
+          </div>
+          <div class="slider-row">
+            <label for="set-light">Intensitas Lampu Lab <b id="val-set-light">95%</b></label>
+            <input id="set-light" type="range" min="40" max="140" step="5" value="95" />
+          </div>
+          <label class="toggle-row"><input id="set-shadows" type="checkbox" checked /> Bayangan Lembut (Soft Shadows)</label>
+          <label class="toggle-row"><input id="set-highdpi" type="checkbox" checked /> Resolusi Tinggi (Retina / High-DPI)</label>
+        </div>
+
+        <div class="settings-section">
+          <h4>🎥 Kamera &amp; Kontrol</h4>
+          <div class="slider-row">
+            <label for="set-fov">Sudut Pandang (FOV) <b id="val-set-fov">56°</b></label>
+            <input id="set-fov" type="range" min="45" max="75" step="1" value="56" />
+          </div>
+          <div class="slider-row">
+            <label for="set-sens">Sensitivitas Putar Kamera <b id="val-set-sens">1.0x</b></label>
+            <input id="set-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+          </div>
+          <div class="slider-row">
+            <label for="set-walk">Kecepatan Berjalan (WASD) <b id="val-set-walk">2.6 m/s</b></label>
+            <input id="set-walk" type="range" min="1.4" max="4.4" step="0.2" value="2.6" />
+          </div>
+          <label class="toggle-row"><input id="set-goggle" type="checkbox" checked /> Efek Bingkai Kacamata Safety</label>
+        </div>
+
+        <div class="settings-section">
+          <h4>🔊 Audio &amp; Kecepatan Reaksi</h4>
+          <div class="slider-row">
+            <label for="set-volume">Volume Audio &amp; Mesin Diesel <b id="val-set-volume">100%</b></label>
+            <input id="set-volume" type="range" min="0" max="100" step="5" value="100" />
+          </div>
+          <div class="sub-label" style="margin-top:8px;">Kecepatan Simulasi Reaksi Kimia:</div>
+          <div class="preset-row">
+            <button type="button" class="speed-btn active" data-speed="1">1× Realistis</button>
+            <button type="button" class="speed-btn" data-speed="2">2× Cepat</button>
+            <button type="button" class="speed-btn" data-speed="4">4× Demo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Certificate Modal -->
+  <div id="cert-modal" class="cert-modal hidden">
+    <div class="cert-dialog">
+      <div class="cert-toolbar">
+        <strong>Sertifikat Hasil Praktikum Biodiesel B100</strong>
+        <div class="cert-actions">
+          <button type="button" id="btn-download-cert" class="primary-btn">⬇ Unduh PNG</button>
+          <button type="button" id="btn-print-cert" class="ctrl-btn">🖨 Cetak</button>
+          <button type="button" id="btn-close-cert" class="mini-btn">✕ Tutup</button>
+        </div>
+      </div>
+      <canvas id="cert-canvas" width="1200" height="820"></canvas>
+    </div>
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      window.addEventListener('DOMContentLoaded', function () {
+        var form = document.getElementById('login-form');
+        if (form) {
+          form.addEventListener('submit', function (e) { e.preventDefault(); });
+          var warn = document.createElement('div');
+          warn.style.cssText = 'margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fecaca;font-size:12.5px;line-height:1.5;';
+          warn.innerHTML = '<strong>⚠ Dibuka lewat file:// (Terblokir CORS Browser)</strong><br/>Modul 3D tidak bisa dimuat langsung dari file://. Klik ganda <b>Jalankan_Lab_3D.bat</b> atau buka lewat server lokal / hosting (http:// atau https://).';
+          form.appendChild(warn);
+        }
+      });
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
